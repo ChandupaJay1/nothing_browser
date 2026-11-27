@@ -44,14 +44,13 @@ WebKitSettings* MemoryManager::create_tab_settings(bool js_enabled) const {
 
     webkit_settings_set_enable_javascript(settings, js_enabled ? TRUE : FALSE);
     webkit_settings_set_enable_page_cache(settings, config_.enable_page_cache ? TRUE : FALSE);
-    webkit_settings_set_enable_dns_prefetching(settings, FALSE);
     webkit_settings_set_enable_webgl(settings, config_.enable_webgl ? TRUE : FALSE);
     webkit_settings_set_enable_media_stream(settings, FALSE);
     webkit_settings_set_enable_smooth_scrolling(settings, FALSE);
     webkit_settings_set_enable_developer_extras(settings, FALSE);
     webkit_settings_set_hardware_acceleration_policy(
         settings,
-        WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND
+        WEBKIT_HARDWARE_ACCELERATION_POLICY_NEVER
     );
 
     return settings;
