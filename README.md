@@ -51,3 +51,21 @@ Useful low-memory flags:
 ```
 
 Run `./build/noting_browser --help` for all options.
+
+## Testing Online via GitHub
+
+### GitHub Codespaces (Live GUI in Browser)
+
+1. Open the repository on GitHub and click **Code → Codespaces → Create codespace on main**.
+2. Wait for the setup to finish (it installs `libgtk-4-dev` + `libwebkitgtk-6.0-dev` and builds `./build/noting_browser`).
+3. Open the **Ports** tab, open port **6080** (`Desktop (noVNC)`) in your browser, and connect (default password: `vscode`).
+4. Run the browser from the Codespace terminal:
+
+```bash
+DISPLAY=:1 ./build/noting_browser
+```
+
+### GitHub Actions (Automated Build & Tests)
+
+Every push to `main` triggers [`.github/workflows/ci.yml`](.github/workflows/ci.yml) on `ubuntu-24.04` to compile `noting_browser` and run `ctest`.
+
