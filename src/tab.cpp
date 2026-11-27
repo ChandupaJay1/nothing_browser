@@ -28,7 +28,7 @@ BrowserTab::BrowserTab(
     gtk_label_set_max_width_chars(GTK_LABEL(tab_title_label_), 22);
 
     GtkWidget* close_btn = gtk_button_new_with_label("×");
-    gtk_widget_add_css_class(close_btn, "flat");
+    gtk_widget_add_css_class(close_btn, "tab-close-btn");
     gtk_widget_set_tooltip_text(close_btn, "Close tab");
     g_signal_connect(close_btn, "clicked", G_CALLBACK(on_close_button_clicked), this);
 
@@ -236,18 +236,22 @@ void BrowserTab::destroy_web_view(bool terminate_process) {
 void BrowserTab::show_placeholder(const std::string& reason_label) {
     hide_placeholder();
 
-    placeholder_box_ = gtk_box_new(GTK_ORIENTATION_VERTICAL, 12);
+    placeholder_box_ = gtk_box_new(GTK_ORIENTATION_VERTICAL, 14);
+    gtk_widget_add_css_class(placeholder_box_, "suspended-card");
     gtk_widget_set_hexpand(placeholder_box_, TRUE);
     gtk_widget_set_vexpand(placeholder_box_, TRUE);
     gtk_widget_set_halign(placeholder_box_, GTK_ALIGN_CENTER);
     gtk_widget_set_valign(placeholder_box_, GTK_ALIGN_CENTER);
 
     GtkWidget* heading = gtk_label_new(reason_label.c_str());
+    gtk_widget_add_css_class(heading, "suspended-title");
     GtkWidget* url_label = gtk_label_new(url_.c_str());
+    gtk_widget_add_css_class(url_label, "suspended-url");
     gtk_label_set_ellipsize(GTK_LABEL(url_label), PANGO_ELLIPSIZE_MIDDLE);
     gtk_label_set_max_width_chars(GTK_LABEL(url_label), 64);
 
-    GtkWidget* wake_btn = gtk_button_new_with_label("Wake & Reload Tab");
+    GtkWidget* wake_btn = gtk_button_new_with_label("↻  Wake Tab");
+    gtk_widget_add_css_class(wake_btn, "glass-btn");
     gtk_widget_set_halign(wake_btn, GTK_ALIGN_CENTER);
     g_signal_connect(wake_btn, "clicked", G_CALLBACK(on_wake_button_clicked), this);
 
@@ -274,27 +278,53 @@ void BrowserTab::load_home_page() {
     html << "<!doctype html><html><head><meta charset=\"utf-8\">"
          << "<title>Noting Browser</title>"
          << "<style>"
-         << "body{font-family:system-ui,sans-serif;max-width:680px;margin:48px auto;padding:0 20px;"
-         << "background:#141619;color:#e6e8eb;line-height:1.5;}"
-         << "h1{font-size:1.5rem;margin-bottom:0.25rem;}"
-         << ".meta{color:#9aa4b2;font-size:0.9rem;margin-bottom:1.5rem;}"
-         << ".card{background:#1c2026;border:1px solid #2c323b;border-radius:8px;padding:16px;}"
-         << "a{color:#6cb6ff;text-decoration:none;display:inline-block;margin:4px 14px 4px 0;}"
-         << "a:hover{text-decoration:underline;}"
+         << "*{box-sizing:border-box;}"
+         << "body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;"
+         << "font-family:system-ui,-apple-system,sans-serif;color:#f1f5f9;"
+         << "background:radial-gradient(circle at 20% 20%,rgba(56,189,248,.22),transparent 42%),"
+         << "radial-gradient(circle at 80% 25%,rgba(129,140,248,.24),transparent 45%),"
+         << "radial-gradient(circle at 50% 85%,rgba(45,212,191,.14),transparent 45%),"
+         << "linear-gradient(160deg,#080c15 0%,#0d1424 100%);}"
+         << ".glass{width:min(620px,90vw);padding:34px 36px;border-radius:26px;"
+         << "background:linear-gradient(145deg,rgba(255,255,255,.12),rgba(255,255,255,.04));"
+         << "backdrop-filter:blur(24px) saturate(160%);"
+         << "-webkit-backdrop-filter:blur(24px) saturate(160%);"
+         << "border:1px solid rgba(255,255,255,.18);"
+         << "box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 24px 60px rgba(0,0,0,.5);}"
+         << "h1{margin:0 0 6px;font-size:1.65rem;font-weight:600;letter-spacing:-0.02em;}"
+         << ".meta{color:rgba(203,213,225,.75);font-size:0.86rem;margin-bottom:22px;}"
+         << "form{display:flex;gap:10px;margin-bottom:22px;}"
+         << "input[type=text]{flex:1;padding:11px 18px;border-radius:999px;font-size:0.95rem;color:#f8fafc;"
+         << "background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);outline:none;"
+         << "box-shadow:inset 0 1px 0 rgba(255,255,255,.2);}"
+         << "input[type=text]:focus{border-color:rgba(125,211,252,.65);background:rgba(255,255,255,.12);}"
+         << "button{padding:11px 20px;border-radius:999px;border:1px solid rgba(125,211,252,.4);"
+         << "background:linear-gradient(135deg,rgba(56,189,248,.35),rgba(99,102,241,.28));"
+         << "color:#f0f9ff;font-weight:600;cursor:pointer;}"
+         << ".links{display:flex;flex-wrap:wrap;gap:10px;}"
+         << ".pill{padding:8px 15px;border-radius:999px;font-size:0.86rem;color:#e2e8f0;text-decoration:none;"
+         << "background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.13);"
+         << "box-shadow:inset 0 1px 0 rgba(255,255,255,.18);}"
+         << ".pill:hover{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.26);}"
          << "</style></head><body>"
+         << "<main class=\"glass\">"
          << "<h1>Noting Browser</h1>"
-         << "<div class=\"meta\">Low-memory WebKitGTK 6.0 &bull; Process cap: "
-         << config_.memory_limit_mb << " MB &bull; Auto-suspend: "
+         << "<div class=\"meta\">Liquid Glass WebKitGTK 6.0 &bull; Cap "
+         << config_.memory_limit_mb << " MB &bull; Auto-sleep "
          << (config_.idle_timeout_seconds == 0 ? "Off" : std::to_string(config_.idle_timeout_seconds) + "s")
-         << " &bull; JS default: " << (js_enabled_ ? "ON" : "OFF") << "</div>"
-         << "<div class=\"card\"><strong>Lightweight Quick Links</strong><br><br>"
-         << "<a href=\"https://lite.duckduckgo.com/lite/\">DuckDuckGo Lite</a>"
-         << "<a href=\"https://en.m.wikipedia.org/\">Wikipedia Mobile</a>"
-         << "<a href=\"https://news.ycombinator.com/\">Hacker News</a>"
-         << "<a href=\"https://example.com/\">Example.com</a>"
-         << "</div></body></html>";
+         << " &bull; JS " << (js_enabled_ ? "ON" : "OFF") << "</div>"
+         << "<form action=\"https://lite.duckduckgo.com/lite/\" method=\"get\">"
+         << "<input type=\"text\" name=\"q\" placeholder=\"Search privately with DuckDuckGo Lite...\" autofocus>"
+         << "<button type=\"submit\">Go</button>"
+         << "</form>"
+         << "<div class=\"links\">"
+         << "<a class=\"pill\" href=\"https://lite.duckduckgo.com/lite/\">DuckDuckGo Lite</a>"
+         << "<a class=\"pill\" href=\"https://en.m.wikipedia.org/\">Wikipedia</a>"
+         << "<a class=\"pill\" href=\"https://news.ycombinator.com/\">Hacker News</a>"
+         << "<a class=\"pill\" href=\"https://example.com/\">Example</a>"
+         << "</div></main></body></html>";
 
-    title_ = "Noting Home";
+    title_ = "Home";
     webkit_web_view_load_html(web_view_, html.str().c_str(), "about:home");
 }
 
@@ -304,7 +334,10 @@ void BrowserTab::update_tab_label() {
         display = "New Tab";
     }
     if (suspended_) {
-        display = "[zZz] " + display;
+        display = "☾ " + display;
+        gtk_widget_add_css_class(tab_title_label_, "tab-sleeping");
+    } else {
+        gtk_widget_remove_css_class(tab_title_label_, "tab-sleeping");
     }
     gtk_label_set_text(GTK_LABEL(tab_title_label_), display.c_str());
 }

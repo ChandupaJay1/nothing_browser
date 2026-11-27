@@ -1,5 +1,6 @@
 #include "browser_config.hpp"
 #include "browser_window.hpp"
+#include "theme.hpp"
 
 #include <gtk/gtk.h>
 #include <iostream>
@@ -12,6 +13,7 @@ struct AppLaunchContext {
 };
 
 void on_activate(GtkApplication* app, gpointer user_data) {
+    noting::apply_liquid_glass_theme();
     auto* ctx = static_cast<AppLaunchContext*>(user_data);
     auto* window = new noting::BrowserWindow(app, ctx->config);
     window->present();

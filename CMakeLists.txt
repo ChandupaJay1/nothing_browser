@@ -45,6 +45,7 @@ if(GTK4_FOUND AND WEBKITGTK_FOUND)
         src/memory_manager.cpp
         src/tab.cpp
         src/browser_window.cpp
+        src/theme.cpp
     )
 
     target_include_directories(noting_browser PRIVATE

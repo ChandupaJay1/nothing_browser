@@ -20,84 +20,100 @@ std::uint64_t steady_now_seconds() {
 BrowserWindow::BrowserWindow(GtkApplication* app, const BrowserConfig& config)
     : config_(config), memory_manager_(config_) {
     window_ = gtk_application_window_new(app);
-    gtk_window_set_title(GTK_WINDOW(window_), "Noting Browser (Low-Memory WebKit)");
-    gtk_window_set_default_size(GTK_WINDOW(window_), 1120, 740);
+    gtk_widget_add_css_class(window_, "glass-window");
+    gtk_window_set_title(GTK_WINDOW(window_), "Noting Browser");
+    gtk_window_set_default_size(GTK_WINDOW(window_), 1160, 760);
     g_signal_connect(window_, "destroy", G_CALLBACK(on_window_destroy), this);
+
+    // Unified minimal Liquid Glass HeaderBar
+    GtkWidget* header = gtk_header_bar_new();
+    gtk_widget_add_css_class(header, "glass-header");
+    gtk_header_bar_set_show_title_buttons(GTK_HEADER_BAR(header), TRUE);
+    gtk_window_set_titlebar(GTK_WINDOW(window_), header);
+
+    GtkWidget* nav_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+
+    back_btn_ = gtk_button_new_with_label("‹");
+    gtk_widget_add_css_class(back_btn_, "glass-btn");
+    gtk_widget_set_tooltip_text(back_btn_, "Back");
+    g_signal_connect(back_btn_, "clicked", G_CALLBACK(on_back_clicked), this);
+
+    forward_btn_ = gtk_button_new_with_label("›");
+    gtk_widget_add_css_class(forward_btn_, "glass-btn");
+    gtk_widget_set_tooltip_text(forward_btn_, "Forward");
+    g_signal_connect(forward_btn_, "clicked", G_CALLBACK(on_forward_clicked), this);
+
+    reload_btn_ = gtk_button_new_with_label("↻");
+    gtk_widget_add_css_class(reload_btn_, "glass-btn");
+    gtk_widget_set_tooltip_text(reload_btn_, "Reload / Stop");
+    g_signal_connect(reload_btn_, "clicked", G_CALLBACK(on_reload_clicked), this);
+
+    gtk_box_append(GTK_BOX(nav_box), back_btn_);
+    gtk_box_append(GTK_BOX(nav_box), forward_btn_);
+    gtk_box_append(GTK_BOX(nav_box), reload_btn_);
+    gtk_header_bar_pack_start(GTK_HEADER_BAR(header), nav_box);
+
+    url_entry_ = gtk_entry_new();
+    gtk_widget_add_css_class(url_entry_, "glass-url");
+    gtk_widget_set_size_request(url_entry_, 460, -1);
+    gtk_widget_set_hexpand(url_entry_, TRUE);
+    gtk_entry_set_placeholder_text(GTK_ENTRY(url_entry_), "Search or enter address");
+    g_signal_connect(url_entry_, "activate", G_CALLBACK(on_url_activate), this);
+    gtk_header_bar_set_title_widget(GTK_HEADER_BAR(header), url_entry_);
+
+    GtkWidget* actions_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+
+    js_toggle_ = gtk_toggle_button_new_with_label("JS");
+    gtk_widget_add_css_class(js_toggle_, "glass-pill");
+    gtk_widget_set_tooltip_text(js_toggle_, "Toggle JavaScript for this tab");
+    g_signal_connect(js_toggle_, "toggled", G_CALLBACK(on_js_toggled), this);
+
+    GtkWidget* sleep_bg_btn = gtk_button_new_with_label("☾ Sleep");
+    gtk_widget_add_css_class(sleep_bg_btn, "glass-btn");
+    gtk_widget_set_tooltip_text(sleep_bg_btn, "Suspend background tabs now to reclaim RAM");
+    g_signal_connect(sleep_bg_btn, "clicked", G_CALLBACK(on_sleep_bg_clicked), this);
+
+    gtk_box_append(GTK_BOX(actions_box), sleep_bg_btn);
+    gtk_box_append(GTK_BOX(actions_box), js_toggle_);
+    gtk_header_bar_pack_end(GTK_HEADER_BAR(header), actions_box);
 
     GtkWidget* root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     gtk_window_set_child(GTK_WINDOW(window_), root);
 
-    // Top navigation bar
-    GtkWidget* toolbar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
-    gtk_widget_set_margin_start(toolbar, 6);
-    gtk_widget_set_margin_end(toolbar, 6);
-    gtk_widget_set_margin_top(toolbar, 6);
-    gtk_widget_set_margin_bottom(toolbar, 6);
-
-    back_btn_ = gtk_button_new_with_label("<");
-    gtk_widget_set_tooltip_text(back_btn_, "Back");
-    g_signal_connect(back_btn_, "clicked", G_CALLBACK(on_back_clicked), this);
-
-    forward_btn_ = gtk_button_new_with_label(">");
-    gtk_widget_set_tooltip_text(forward_btn_, "Forward");
-    g_signal_connect(forward_btn_, "clicked", G_CALLBACK(on_forward_clicked), this);
-
-    reload_btn_ = gtk_button_new_with_label("R");
-    gtk_widget_set_tooltip_text(reload_btn_, "Reload / Stop");
-    g_signal_connect(reload_btn_, "clicked", G_CALLBACK(on_reload_clicked), this);
-
-    url_entry_ = gtk_entry_new();
-    gtk_widget_set_hexpand(url_entry_, TRUE);
-    gtk_entry_set_placeholder_text(GTK_ENTRY(url_entry_), "Enter URL or search...");
-    g_signal_connect(url_entry_, "activate", G_CALLBACK(on_url_activate), this);
-
-    js_toggle_ = gtk_toggle_button_new_with_label("JS: ON");
-    gtk_widget_set_tooltip_text(js_toggle_, "Toggle JavaScript for the current tab");
-    g_signal_connect(js_toggle_, "toggled", G_CALLBACK(on_js_toggled), this);
-
-    GtkWidget* sleep_bg_btn = gtk_button_new_with_label("Sleep BG");
-    gtk_widget_set_tooltip_text(sleep_bg_btn, "Suspend all background tabs now to free RAM");
-    g_signal_connect(sleep_bg_btn, "clicked", G_CALLBACK(on_sleep_bg_clicked), this);
-
-    GtkWidget* new_tab_btn = gtk_button_new_with_label("+ Tab");
-    gtk_widget_set_tooltip_text(new_tab_btn, "Open a new tab");
-    g_signal_connect(new_tab_btn, "clicked", G_CALLBACK(on_new_tab_clicked), this);
-
-    gtk_box_append(GTK_BOX(toolbar), back_btn_);
-    gtk_box_append(GTK_BOX(toolbar), forward_btn_);
-    gtk_box_append(GTK_BOX(toolbar), reload_btn_);
-    gtk_box_append(GTK_BOX(toolbar), url_entry_);
-    gtk_box_append(GTK_BOX(toolbar), js_toggle_);
-    gtk_box_append(GTK_BOX(toolbar), sleep_bg_btn);
-    gtk_box_append(GTK_BOX(toolbar), new_tab_btn);
-
     progress_bar_ = gtk_progress_bar_new();
+    gtk_widget_add_css_class(progress_bar_, "glass-progress");
     gtk_widget_set_visible(progress_bar_, FALSE);
 
     notebook_ = gtk_notebook_new();
+    gtk_widget_add_css_class(notebook_, "glass-tabs");
     gtk_notebook_set_scrollable(GTK_NOTEBOOK(notebook_), TRUE);
+    gtk_notebook_set_show_border(GTK_NOTEBOOK(notebook_), FALSE);
     gtk_widget_set_hexpand(notebook_, TRUE);
     gtk_widget_set_vexpand(notebook_, TRUE);
     g_signal_connect(notebook_, "switch-page", G_CALLBACK(on_notebook_switch_page), this);
 
-    // Compact bottom status bar
+    GtkWidget* new_tab_btn = gtk_button_new_with_label("+");
+    gtk_widget_add_css_class(new_tab_btn, "glass-btn");
+    gtk_widget_set_tooltip_text(new_tab_btn, "New tab");
+    g_signal_connect(new_tab_btn, "clicked", G_CALLBACK(on_new_tab_clicked), this);
+    gtk_notebook_set_action_widget(GTK_NOTEBOOK(notebook_), new_tab_btn, GTK_PACK_END);
+
+    // Slim frosted status strip
     GtkWidget* status_bar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
-    gtk_widget_set_margin_start(status_bar, 8);
-    gtk_widget_set_margin_end(status_bar, 8);
-    gtk_widget_set_margin_top(status_bar, 4);
-    gtk_widget_set_margin_bottom(status_bar, 4);
+    gtk_widget_add_css_class(status_bar, "glass-status");
 
     status_tabs_label_ = gtk_label_new("");
+    gtk_widget_add_css_class(status_tabs_label_, "glass-status-text");
     gtk_widget_set_hexpand(status_tabs_label_, TRUE);
     gtk_label_set_xalign(GTK_LABEL(status_tabs_label_), 0.0f);
 
     status_mem_label_ = gtk_label_new("");
+    gtk_widget_add_css_class(status_mem_label_, "glass-status-text");
     gtk_label_set_xalign(GTK_LABEL(status_mem_label_), 1.0f);
 
     gtk_box_append(GTK_BOX(status_bar), status_tabs_label_);
     gtk_box_append(GTK_BOX(status_bar), status_mem_label_);
 
-    gtk_box_append(GTK_BOX(root), toolbar);
     gtk_box_append(GTK_BOX(root), progress_bar_);
     gtk_box_append(GTK_BOX(root), notebook_);
     gtk_box_append(GTK_BOX(root), status_bar);
@@ -252,7 +268,7 @@ void BrowserWindow::sync_toolbar_and_status(BrowserTab* active_override) {
         gtk_editable_set_text(GTK_EDITABLE(url_entry_), tab->url().c_str());
         gtk_widget_set_sensitive(back_btn_, tab->can_go_back() ? TRUE : FALSE);
         gtk_widget_set_sensitive(forward_btn_, tab->can_go_forward() ? TRUE : FALSE);
-        gtk_button_set_label(GTK_BUTTON(reload_btn_), tab->is_loading() ? "X" : "R");
+        gtk_button_set_label(GTK_BUTTON(reload_btn_), tab->is_loading() ? "✕" : "↻");
 
         gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(js_toggle_), tab->is_js_enabled() ? TRUE : FALSE);
         gtk_button_set_label(
@@ -287,19 +303,19 @@ void BrowserWindow::update_status_bar() {
     }
 
     std::ostringstream tabs_oss;
-    tabs_oss << "Tabs: " << tabs_.size()
-             << " (Active: " << active_count
-             << ", Suspended: " << suspended_count << ")";
+    tabs_oss << tabs_.size() << (tabs_.size() == 1 ? " tab" : " tabs")
+             << "  ·  " << active_count << " active"
+             << "  ·  " << suspended_count << " sleeping";
     gtk_label_set_text(GTK_LABEL(status_tabs_label_), tabs_oss.str().c_str());
 
     const std::uint64_t rss_kb = MemoryManager::read_self_rss_kb();
     std::ostringstream mem_oss;
     if (rss_kb > 0) {
-        mem_oss << "UI RSS: " << format_memory_kb(rss_kb) << " | ";
+        mem_oss << "UI RSS " << format_memory_kb(rss_kb) << "  ·  ";
     }
-    mem_oss << "Process cap: " << config_.memory_limit_mb << " MB"
-            << " | Cache: Minimal"
-            << (config_.ephemeral ? " | Ephemeral" : "");
+    mem_oss << "Cap " << config_.memory_limit_mb << " MB"
+            << "  ·  Minimal Cache"
+            << (config_.ephemeral ? "  ·  Private" : "");
     gtk_label_set_text(GTK_LABEL(status_mem_label_), mem_oss.str().c_str());
 }
 
